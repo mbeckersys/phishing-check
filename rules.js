@@ -222,9 +222,10 @@
   }
 
   function stripTags(html) {
+    // both also match what is never closed, and keep it: otherwise the rest of the mail is searched again from every "<"
     return String(html || '')
-      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
+      .replace(/<(script|style)[\s\S]*?(<\/\1>|$)/gi, (all, name, end) => (end ? ' ' : all))
+      .replace(/<[^>]+>?/g, (all) => (all.endsWith('>') ? ' ' : all))
       .replace(/&nbsp;/gi, ' ')
       .replace(/&#(\d+);/g, (all, code) => entityCharacter(Number(code)))
       .replace(/&#x([0-9a-f]+);/gi, (all, code) => entityCharacter(parseInt(code, 16)))

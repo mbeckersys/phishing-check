@@ -444,6 +444,32 @@ test('crafted sender names do not stall the ticket number rule', () => {
   }
 });
 
+test('tags, scripts and styles are removed from the text, everything else stays', () => {
+  const text = (html) => rules.extractLinks('<a href="https://firma.example/">' + html + '</a>')[0].text;
+  assert.equal(text('ein <b class="x">fetter</b><br>Text'), 'ein fetter Text');
+  assert.equal(text('vor <style>p { color: red }</style> nach'), 'vor nach');
+  assert.equal(text('vor <SCRIPT type="x">if (a > b) c();</script> nach'), 'vor nach');
+  assert.equal(text('<style>a</style>eins<script>b</script>zwei<style>c</style>'), 'eins zwei');
+  // not closed: no tag, the text must not get lost
+  assert.equal(text('Preis < 5 Euro'), 'Preis < 5 Euro');
+  assert.equal(text('vor <script>Konto gesperrt'), 'vor Konto gesperrt');
+  assert.equal(text('a <> b'), 'a <> b');
+});
+
+test('unclosed tags do not stall the check', () => {
+  // A normal mail of this size takes a few ms. 200 ms leaves room for slow CI machines, but not for
+  // searching the rest of the mail again from every "<": that takes more than a second.
+  const limit = 200;
+  const size = 40000;
+  for (const piece of ['<', '<script', '<style', '<script>', '</']) {
+    const html = piece.repeat(Math.ceil(size / piece.length));
+    const start = performance.now();
+    rules.analyze({ from: 'news@firma.example', html });
+    const duration = performance.now() - start;
+    assert.ok(duration < limit, 'many "' + piece + '": ' + Math.round(duration) + ' ms');
+  }
+});
+
 test('mail through a private relay (Hide My Email)', () => {
   const relayed = {
     from: 'Claude Team <no-reply_at_email_claude_com_abc@privaterelay.appleid.com>',
