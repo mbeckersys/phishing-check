@@ -22,7 +22,7 @@
     Vertrauenswürdige Absenderdomains (eine pro Zeile)
     <textarea id="trustedDomains" rows="6" placeholder="matzulla.de"></textarea>
   </label>
-  <p class="help">Mails von diesen Domains und ihren Subdomains werden nicht geprüft.</p>
+  <p class="help">Mails von diesen Domains und ihren Subdomains werden nicht geprüft, außer der Absender ist offenbar gefälscht (DMARC bzw. SPF und DKIM fehlgeschlagen).</p>
   <button id="save">Speichern</button>
   <span id="status"></span>
   <script src="options.js"></script>

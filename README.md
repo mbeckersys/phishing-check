@@ -68,7 +68,8 @@ Die Konsole des Add-ons zeigt dort auch die Meldungen der Ordnerprüfung.
 - Neue Mails im Posteingang werden automatisch geprüft.
 - Rechtsklick auf einen Ordner → „Ordner mit Phishing-Check prüfen“ prüft vorhandene Mails
   (markiert nur, verschiebt nichts).
-- Einstellungen: Schwelle, „zusätzlich als Junk markieren“, vertrauenswürdige Domains.
+- Einstellungen: Schwelle, „zusätzlich als Junk markieren“, vertrauenswürdige Domains
+  (werden nicht geprüft, außer der Absender ist offenbar gefälscht).
 
 ## Entwicklung
 

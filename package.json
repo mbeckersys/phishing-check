@@ -12,9 +12,17 @@
   "homepage": "https://github.com/mariomatzulla/phishing-check",
   "scripts": {
     "test": "node --test",
-    "build": "node build.js"
+    "build": "node build.js",
+    "lint": "eslint ."
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-regexp": "^3.3.3",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "globals": "^17.15.1"
   }
 }

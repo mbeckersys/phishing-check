@@ -93,6 +93,49 @@ test('trusted domains are not checked', () => {
   assert.equal(result.score, 0);
 });
 
+test('trusted domains are checked when the sender is forged', () => {
+  const forged = (results) => rules.analyze({
+    from: 'Chef <chef@firma.example>',
+    subject: 'Ihr Konto wurde gesperrt',
+    headers: { 'authentication-results': ['mx.example.com; ' + results] },
+    html: '<a href="http://185.12.4.9/login">Anmelden</a>',
+  }, { trustedDomains: ['firma.example'] });
+  for (const results of ['spf=fail; dkim=fail; dmarc=fail', 'spf=pass; dkim=none; dmarc=fail', 'spf=fail; dkim=none', 'spf=softfail; dkim=fail; dmarc=none']) {
+    const result = forged(results);
+    assert.equal(result.trusted, false, results);
+    assert.equal(result.level, 'phishing', results);
+  }
+});
+
+test('trusted domains stay trusted when the sender is not proven to be forged', () => {
+  // forwarding breaks SPF but keeps the signature; many small domains have no DMARC at all
+  for (const results of ['spf=pass; dkim=pass; dmarc=pass', 'spf=fail; dkim=pass; dmarc=pass', 'spf=softfail; dkim=pass', 'spf=pass; dkim=fail', 'spf=none; dkim=none; dmarc=none']) {
+    const result = rules.analyze({
+      from: 'Chef <chef@firma.example>',
+      headers: { 'authentication-results': ['mx.example.com; ' + results] },
+      html: '<a href="http://185.12.4.9/">Intranet</a>',
+    }, { trustedDomains: ['firma.example'] });
+    assert.equal(result.trusted, true, results);
+    assert.equal(result.score, 0, results);
+  }
+});
+
+test('invalid HTML entities do not stop the check', () => {
+  for (const entity of ['&#9999999999;', '&#x110000;', '&#xffffffffff;']) {
+    const result = rules.analyze({
+      from: 'PayPal <service@konto-hilfe24.example>',
+      subject: 'Ihr Konto wurde gesperrt',
+      html: '<p>' + entity + '</p><a href="http://185.12.4.9/">' + entity + '</a>',
+    });
+    assert.equal(result.level, 'phishing', entity);
+  }
+});
+
+test('valid numeric entities are still decoded', () => {
+  const [link] = rules.extractLinks('<a href="https://example.org/">Pr&#228;mie &#xe4; &#x1F600;</a>');
+  assert.equal(link.text, 'Prämie ä 😀');
+});
+
 test('warning level starts at half the threshold', () => {
   const result = rules.analyze({ from: 'a@b.de', replyTo: 'c@d.de', html: '<a href="https://bit.ly/x">x</a>' }, { threshold: 6 });
   assert.equal(result.score, 3);

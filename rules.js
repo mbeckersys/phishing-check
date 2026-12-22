@@ -214,13 +214,18 @@
     return new RegExp('(^|[^a-z0-9äöüß])' + brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9äöüß])', 'i');
   }
 
+  /** Character of a numeric HTML entity. Like in browsers, invalid codes become U+FFFD instead of an error. */
+  function entityCharacter(code) {
+    return code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
+  }
+
   function stripTags(html) {
     return String(html || '')
       .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/&nbsp;/gi, ' ')
-      .replace(/&#(\d+);/g, (all, code) => String.fromCodePoint(Number(code)))
-      .replace(/&#x([0-9a-f]+);/gi, (all, code) => String.fromCodePoint(parseInt(code, 16)))
+      .replace(/&#(\d+);/g, (all, code) => entityCharacter(Number(code)))
+      .replace(/&#x([0-9a-f]+);/gi, (all, code) => entityCharacter(parseInt(code, 16)))
       .replace(/&([a-z]+);/gi, (all, name) => ENTITIES[name] ?? all)
       .replace(/&amp;/gi, '&')
       .replace(/\s+/g, ' ')
@@ -293,6 +298,15 @@
 
   function isTrusted(domain, trustedDomains) {
     return domain !== '' && belongsTo(domain, (trustedDomains || []).map(lower));
+  }
+
+  /**
+   * The sender domain is most likely forged: DMARC failed or, without a DMARC result, the server is
+   * not allowed and there is no valid signature. SPF alone is not enough, it also breaks when mail is forwarded.
+   */
+  function isForged(headers) {
+    const auth = authenticationResults(headers);
+    return auth.dmarc === 'fail' || (auth.dmarc !== 'pass' && ['fail', 'softfail'].includes(auth.spf) && auth.dkim !== 'pass');
   }
 
   /* ---------------------------------------------------------------- rules */
@@ -684,7 +698,7 @@
       text: String(mail.text || ''),
       attachments: mail.attachments || [],
     };
-    if (isTrusted(domainOf(normalized.from.address), settings.trustedDomains)) {
+    if (isTrusted(domainOf(normalized.from.address), settings.trustedDomains) && !isForged(normalized.headers)) {
       return { score: 0, level: 'ok', findings: [], trusted: true };
     }
     const findings = RULES.flatMap((rule) => rule(normalized));
