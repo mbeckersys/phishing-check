@@ -416,6 +416,34 @@ test('ticket number as sender name, contact of another company, lower-case name 
   assert.deepEqual(ids(rules.analyze(genuine)), []);
 });
 
+test('which sender names count as a mere ticket number', () => {
+  const isTicket = (name) => ids(rules.analyze({ from: { name, address: 'news@firma.example' } })).includes('ticket-sender-name');
+  for (const name of ['Ticket 12345', 'Ticket Nr. 82742***91375', 'TICKET NR 12345', 'Ticket#12345', 'Vorgang: 123456', 'Vorgangsnummer 12345', 'Vorgangnummer 12345', 'Fall No. 123-456', 'Ref.12345', 'Referenz   nummer   12 345', 'Kundennummer 12345', '  Auftrag 12345  ']) {
+    assert.equal(isTicket(name), true, name);
+  }
+  for (const name of ['Ticket', 'Ticket 123', 'Ticket Nr. 12', 'Ticketshop 12345', 'Ticket 12345 Support', 'Mein Ticket 12345', 'Fallschirm 12345']) {
+    assert.equal(isTicket(name), false, name);
+  }
+});
+
+test('crafted sender names do not stall the ticket number rule', () => {
+  // Normal names take well below 1 ms. 100 ms leaves room for slow CI machines, but not for
+  // backtracking: with 2000 characters that takes seconds.
+  const limit = 100;
+  const long = 2000;
+  for (const [label, name] of [
+    ['spaces after the word', 'ticket' + ' '.repeat(long) + '!'],
+    ['spaces after the number sign', 'ticket nr.' + ' '.repeat(long) + '!'],
+    ['spaces on both sides', 'ticket' + ' '.repeat(long / 2) + 'nr.' + ' '.repeat(long / 2) + '!'],
+    ['digits', 'ticket ' + '1'.repeat(long) + '!'],
+  ]) {
+    const start = performance.now();
+    rules.analyze({ from: { name, address: 'news@firma.example' } });
+    const duration = performance.now() - start;
+    assert.ok(duration < limit, label + ': ' + Math.round(duration) + ' ms');
+  }
+});
+
 test('mail through a private relay (Hide My Email)', () => {
   const relayed = {
     from: 'Claude Team <no-reply_at_email_claude_com_abc@privaterelay.appleid.com>',

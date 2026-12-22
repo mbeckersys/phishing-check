@@ -142,7 +142,9 @@
   const RELAY_DOMAINS = ['privaterelay.appleid.com', 'duck.com', 'mozmail.com', 'simplelogin.com', 'simplelogin.co', 'aleeas.com', 'anonaddy.me', 'addy.io'];
 
   /** A ticket or case number as sender name: "Ticket Nr. 82742***91375", "Vorgang 123456". */
-  const TICKET_NAME = /^\s*(?:ticket|vorgang|vorgangs?nummer|fall|case|referenz|ref\.?|auftrag|kunden?nummer)\s*(?:nr\.?|nummer|no\.?|#|:)?\s*[\d*#x\-\s]{5,}$/i;
+  const TICKET_WORD = /^\s*(?:ticket|vorgangs?nummer|vorgang|fall|case|referenz|ref\.?|auftrag|kunden?nummer)/i;
+  /** The rest after the word. Only one part may match the spaces, otherwise long runs of them take seconds. */
+  const TICKET_NUMBER = /^(?:\s*(?:nr\.?|nummer|no\.?|#|:))?[\d*#x\-\s]{5,}$/i;
 
   /** Lead-generation phrases of cold advertising ("Angebote kostenlos vergleichen"). */
   const LEAD_PHRASES = ['kostenlos vergleichen', 'vergleichsangebote', 'unverbindliche angebote', 'angebote anfordern', 'angebote einholen', 'jetzt vergleichen'];
@@ -644,7 +646,9 @@
 
   /** A ticket or case number as sender name instead of a person or company: "Ticket Nr. 82742***91375". */
   function ruleTicketSenderName(mail) {
-    if (!TICKET_NAME.test(String(mail.from.name))) {
+    const name = String(mail.from.name);
+    const word = name.match(TICKET_WORD);
+    if (!word || !TICKET_NUMBER.test(name.slice(word[0].length))) {
       return [];
     }
     return [{ id: 'ticket-sender-name', score: 3, text: 'Als Absender steht nur eine Vorgangsnummer („' + mail.from.name + '“) – echte Firmen nennen ihren Namen.' }];
